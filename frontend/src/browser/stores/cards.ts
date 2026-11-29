@@ -33,6 +33,11 @@ interface CardLocalizationIndex {
   cards: Record<string, CardLocalization>
 }
 
+interface CardImageIndex {
+  version: number
+  images: string[]
+}
+
 type LocalizedLocale = Exclude<SupportedLocale, 'en'>
 
 // ponytail: a static file from the importer, served as is (the server reads the same one)
@@ -46,6 +51,17 @@ async function fetchCardLocalization(locale: SupportedLocale): Promise<CardLocal
   const response = await fetch(`/data/cards.${locale}.json`)
   if (!response.ok) throw new Error(`${response.status} ${response.statusText}`.trim())
   return response.json()
+}
+
+// A local scan is optional: a missing manifest simply leaves every card on its English scan.
+async function fetchChineseCardImages(): Promise<Set<string>> {
+  try {
+    const response = await fetch('/data/card-images.zh-cn.json')
+    if (!response.ok) return new Set()
+    return new Set(((await response.json()) as CardImageIndex).images)
+  } catch {
+    return new Set()
+  }
 }
 
 // The Rules Reference errata, beside the index; a card without one, or no file at all, has none.
@@ -63,6 +79,7 @@ export const useCardStore = defineStore('cards', () => {
   const rawAll = shallowRef<Card[]>([])
   const rawPacks = shallowRef<Pack[]>([])
   const localizedIndex = shallowRef<CardLocalizationIndex | null>(null)
+  const chineseCardImages = shallowRef<Set<string>>(new Set())
   const errata = shallowRef<Record<string, Errata>>({})
   const localizedErrata = shallowRef<Record<string, Errata>>({})
   const state = ref<LoadState>('idle')
@@ -143,10 +160,11 @@ export const useCardStore = defineStore('cards', () => {
     if (state.value === 'ready') return Promise.resolve()
     if (inFlight) return inFlight
     state.value = 'loading'
-    inFlight = Promise.all([fetchCardIndex(), fetchErrata()])
-      .then(([index, cardErrata]) => {
+    inFlight = Promise.all([fetchCardIndex(), fetchErrata(), fetchChineseCardImages()])
+      .then(([index, cardErrata, chineseImages]) => {
         rawAll.value = index.cards
         rawPacks.value = [...index.packs].sort((a, b) => a.order - b.order)
+        chineseCardImages.value = chineseImages
         errata.value = cardErrata
         state.value = 'ready'
       })
@@ -178,6 +196,8 @@ export const useCardStore = defineStore('cards', () => {
   })
   const rawByCode = computed(() => new Map(rawAll.value.map((card) => [card.code, card])))
   const cardByCode = (code: string | null | undefined): Card | undefined => (code ? byCode.value.get(code) : undefined)
+  const hasChineseCardImage = (code: string | null | undefined): boolean =>
+    activeLocale.value === 'zh-cn' && !!code && chineseCardImages.value.has(code)
   const bySet = computed(() => {
     const index = new Map<string, Card>()
     for (const card of all.value) if (card.setCode && !index.has(card.setCode)) index.set(card.setCode, card)
@@ -245,5 +265,5 @@ export const useCardStore = defineStore('cards', () => {
     else list.splice(i, 1)
   }
 
-  return { all, cards, packs, state, error, filters, sortField, sortDescending, showHidden, load, cardByCode, cardBySet, errataFor, thirdFace, results, facets, hasFilters, filterCount, resetFilters, toggle }
+  return { all, cards, packs, state, error, filters, sortField, sortDescending, showHidden, load, cardByCode, hasChineseCardImage, cardBySet, errataFor, thirdFace, results, facets, hasFilters, filterCount, resetFilters, toggle }
 })

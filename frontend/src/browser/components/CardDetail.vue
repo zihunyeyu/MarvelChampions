@@ -114,15 +114,17 @@ const source = computed(() => localRulebookUrl(shown.value.sourceUrl ?? `https:/
 
         <CardStats :card="shown" />
 
-        <section v-if="shown.text" class="block">
-          <p v-if="!shown.textVerified && shown.ocr && !shown.ocr.verified" class="flavor">{{ $t('browser.card.unverifiedOcr') }}</p>
-          <CardText :text="shown.text" />
-        </section>
-        <section v-if="shown.backText" class="block block--back">
-          <h3 class="block-title">{{ shown.backName ?? $t('browser.card.reverse') }}</h3>
-          <CardText :text="shown.backText" />
-        </section>
-        <p v-if="shown.flavor" class="flavor"><CardText :text="shown.flavor" /></p>
+        <template v-if="!store.hasChineseCardImage(shown.code)">
+          <section v-if="shown.text" class="block">
+            <p v-if="!shown.textVerified && shown.ocr && !shown.ocr.verified" class="flavor">{{ $t('browser.card.unverifiedOcr') }}</p>
+            <CardText :text="shown.text" />
+          </section>
+          <section v-if="shown.backText" class="block block--back">
+            <h3 class="block-title">{{ shown.backName ?? $t('browser.card.reverse') }}</h3>
+            <CardText :text="shown.backText" />
+          </section>
+          <p v-if="shown.flavor" class="flavor"><CardText :text="shown.flavor" /></p>
+        </template>
 
         <dl class="facts">
           <template v-for="fact in facts" :key="fact.label">

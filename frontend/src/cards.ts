@@ -37,22 +37,33 @@ export const boardCard = (code: string, cardByCode: (code: string) => Card | und
 }
 
 /** The images to try for a card, best first; a placeholder follows when all fail. */
-export const imageSources = (code: string, cardByCode: (code: string) => Card | undefined): string[] => {
+export const imageSources = (
+  code: string,
+  cardByCode: (code: string) => Card | undefined,
+  hasChineseCardImage: (code: string) => boolean = () => false,
+): string[] => {
   // Ultron's drones are player cards put into play facedown.
   if (code === 'xdrone') return [BACKS.player]
   const card = boardCard(code, cardByCode)
-  if (!card) return [`${CARD_IMAGES}/${code}.avif`]
-  return [localImage(card), remoteImage(card)].filter((s): s is string => s !== null)
+  const imageCode = card?.code ?? code
+  const chineseImage = hasChineseCardImage(imageCode) ? `${CARD_IMAGES}/zh-cn/${imageCode}.avif` : null
+  const englishImage = card ? localImage(card) : `${CARD_IMAGES}/${code}.avif`
+  return [chineseImage, englishImage, card ? remoteImage(card) : null].filter((s): s is string => s !== null)
 }
 
 export const useCards = () => {
   const store = useCardStore()
   void store.load()
   const card = (code: string | null | undefined) => (code ? boardCard(code, store.cardByCode) : undefined)
+  const hasChineseImage = (code: string | null | undefined) => {
+    if (!code) return false
+    return store.hasChineseCardImage(card(code)?.code ?? code)
+  }
   return {
     store,
     card,
-    sources: (code: string) => imageSources(code, store.cardByCode),
+    hasChineseImage,
+    sources: (code: string) => imageSources(code, store.cardByCode, store.hasChineseCardImage),
     landscape: (code: string | null | undefined) => card(code)?.orientation === 'landscape',
     name: (code: string | null | undefined, fallback = '') => card(code)?.name ?? fallback,
   }

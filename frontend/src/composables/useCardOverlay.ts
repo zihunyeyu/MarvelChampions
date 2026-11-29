@@ -40,7 +40,10 @@ const pinned = ref(false)
 const placement = reactive<Placement>({ top: 0, left: 0, width: OVERLAY_WIDTH, height: 0, scale: 1 })
 // what hangs below the preview (its details or errata), in pixels: kept on screen with the card
 const below = ref(0)
-const details = computed(() => activeLocale.value === 'zh-cn' && !!card.value?.code && !card.value.back)
+const details = computed(() => {
+  const code = card.value?.code
+  return activeLocale.value === 'zh-cn' && !!code && !card.value?.back && !useCards().hasChineseImage(code)
+})
 const narrowScreen = useMediaQuery('(max-width: 759px)')
 const detailsBelow = computed(() => details.value && narrowScreen.value)
 
